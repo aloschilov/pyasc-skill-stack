@@ -551,3 +551,8 @@ its own 2.1.1 standard 40/40 numerical and device-timing result. Standard
 cases do not exercise changed fallback paths. A hidden rerun of an accepted
 retired-version submission remains unsupported here: the SDK exposes no
 version selector and does not specify which catalog such a rerun uses.
+
+The first recorded child, `job_d99d346134b2`, passed standard 40/40 on 2.1.1
+with the unchanged qualified ZIP. Its score, per-case device evidence and
+remaining hidden/scoring limits are recorded in
+[verification status](../../docs/verification-status.md#immutable-package-standard-assessment--2026-12-04).
