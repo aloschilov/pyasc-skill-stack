@@ -2,7 +2,7 @@
 
 This checkout recipe lets OpenCode qualify a supplied SwiGLU baseline, propose one parameter change, compare the unchanged snapshots in CaModel, and select from actual measurements. It uses the existing installer, generation executor and numerical verifier. The skills-only archive does not include this evaluator.
 
-**Readiness:** one clean Linux preflight and one fresh installed-skill GLM-5.3 consumer completed this workflow at `51b24e9f`. The [public evidence](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-swiglu-consumer-20261204) preserves the generated candidate, numerical and suppressed-launch checks, all simulator samples, usage and actual decision-tool receipt. This demonstrates one working consumer workflow, not an A/B skill benefit or hardware speedup. The clean Linux/native OpenCode preflight below is still required in the consumer's own prepared environment.
+**Readiness:** a clean Linux preflight, one fresh installed-skill GLM-5.3 pilot and a separate four-session comparison completed this workflow at `51b24e9f`. The [pilot evidence](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-swiglu-consumer-20261204) preserves its generated candidate, numerical and suppressed-launch checks, simulator samples, usage and actual decision-tool receipt. The [four-session comparison](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-swiglu-parallelism-four-20261204) demonstrated complete workflows in both skill arms, but **did not meet its predeclared incremental-guidance criterion**. Neither study establishes hardware speedup. The clean Linux/native OpenCode preflight below is still required in the consumer's own prepared environment.
 
 The public [source dependency](https://github.com/aloschilov/pyasc-skill-stack/releases/download/qualification-vf-entry-study-20261127/swiglu-row-tuning-engine-v3.tar.gz) contains the pinned CaModel qualification/timing helpers and official CANN comparator sources. Its SHA256 is `eaec7a2e81fcdb1abd4a6477d47cc89508ffc8aa9ae5c3a62ca9c83b946b4a86`. Version 3 splits the same fixed comparison into three synchronous per-shape actions; versions 1 and 2 and their original incomplete preflights remain preserved. No GLM calls occurred in those preflights. The entry checks every source member against [engine-lock.json](engine-lock.json), rejects links and unexpected members, and copies the existing checkout checker by hash. Source licenses and provenance accompany the dependency; no runtime wheel, result tensor or provider transcript is included.
 
@@ -53,6 +53,21 @@ The baseline is retained on a tie, ambiguity, incomplete comparison or material 
 Read `result.json`, `attempt/tuning-accounting.json` and `evaluation/*/public-receipt.json`. The evaluated sources, hypothesis, final native writes and measured selection are linked by hashes. A known terminal rejection can retire only its own latch after process/container absence is confirmed. An unknown outcome retains the latch and original evidence; no command is automatically replayed. A successful client exit without the required tuning procedure is not a successful tuning result.
 
 The measurements cover only the three finite FP16 fixtures and synchronized CaModel launch ticks. They do not establish NPU performance, wider operator coverage, reliability across fresh sessions or general skill superiority. An A/B study must predeclare its revisions and order, use new directories with the same executor state and tools, retain every outcome, and compare cohorts separately. The preflight is operational evidence, not one of those model sessions.
+
+The December 4 comparison fixed A at `324ada4e` and B at `9c04de2d`, changing
+only eleven lines about comparing row height against reported AIV parallelism.
+The fresh order was A1, B1, B2, A2. B improved the selected result in the first
+pair; the second pair tied within the declared 1% margin. A2 and B2 emitted
+identical CPP/ELF and geometry on the three fixtures despite different host
+formulas. Their small tick differences do not demonstrate better generated
+code. No extra pairs or repairs were run. All four original workflows completed:
+44 responses, 21,993 output tokens, 432 real CaModel launches, 72 rejecting
+controls and 288 measured samples. The
+[complete archive](https://github.com/aloschilov/pyasc-skill-stack/releases/download/qualification-swiglu-parallelism-four-20261204/swiglu-four-session-comparison-evidence-20261204.tar.gz)
+has SHA256 `39f4c1a93bef74fb546240e57d0f4f59f311387cb9df88cc340eb255725e238e`.
+Its separately packaged B skills are experimental reproduction material,
+not a promoted default. Earlier pilots and failed or unknown attempts remain
+separate from these four outcomes.
 
 Offline regression tests:
 
