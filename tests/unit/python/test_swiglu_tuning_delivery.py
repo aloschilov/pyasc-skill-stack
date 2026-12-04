@@ -6,9 +6,10 @@ import json
 import tempfile
 import unittest
 from unittest.mock import patch
-from consumer_interface import commands
+from consumer_interface import commands, LIMITS
 from tool_delivery import audit
 from non_tool_budget import gate_type
+from session_driver import procedure_status
 
 class DeliveryTests(unittest.TestCase):
     def body(self,arguments,name='bash'):
@@ -28,6 +29,38 @@ class DeliveryTests(unittest.TestCase):
     def test_mixed_write_and_measurement_blocked(self):
         body=self.body(self.arguments());body['choices'][0]['message']['tool_calls']+=self.body({'filePath':'candidate.py','content':'x'},'write')['choices'][0]['message']['tool_calls']
         with self.assertRaises(ValueError):self.check(body)
+    def test_grouped_consumer_sequence_leaves_room_for_real_decision(self):
+        # Protocol feasibility through the actual pre-delivery validator, not a
+        # synthetic qualification or evidence that a fresh model follows it.
+        call=lambda name,args:(name,args)
+        measure=lambda action:[call('bash',{'command':commands('/recipe')[action],
+            'timeout':600000 if action.startswith('compare-')else 300000})]
+        sequence=[
+            [call('skill',{'name':name})for name in ('asctile-cannbench-kernel',
+                'asctile-syntax-constraints','asctile-api-patterns','asctile-build-run-verify')],
+            [call('read',{'filePath':name})for name in ('/consumer/baseline.py',
+                '/consumer/TUNING_TASK.md','/context/skills/asctile-api-patterns/references/strided-row-tiles.md')],
+            measure('baseline'),
+            [call('write',{'filePath':'decision.json','content':'hypothesis'}),
+                call('write',{'filePath':'candidate.py','content':'parameter-only candidate'})],
+            measure('variant'),measure('compare-1'),measure('compare-2'),measure('compare-3'),
+            [call('write',{'filePath':'decision.json','content':'final selection'})],
+            measure('decision'),[]]
+        actions=[]
+        for number,calls in enumerate(sequence,1):
+            body={'choices':[{'index':0,'message':{'tool_calls':[
+                {'id':f'call_{number}_{index}','type':'function',
+                 'function':{'name':name,'arguments':json.dumps(args)}}
+                for index,(name,args)in enumerate(calls)]}}]}
+            accepted=self.check(body)
+            actions.extend(row['action']for row in accepted['tool_calls']if row['action'])
+        self.assertEqual(len(sequence),11)
+        self.assertLess(len(sequence),LIMITS['rounds_per_attempt'])
+        self.assertEqual(actions,['baseline','variant','compare-1','compare-2','compare-3','decision'])
+        # Accepted tool-call syntax alone is not a trusted completion receipt.
+        receipts=[{'action':action,'status':'passed'}for action in actions[:-1]]
+        self.assertFalse(procedure_status(receipts)['completed'])
+        self.assertTrue(procedure_status(receipts+[{'action':'decision','status':'passed'}])['completed'])
     def test_fragmented_stream(self):
         args=json.dumps(self.arguments());parts=[{'choices':[{'index':0,'delta':{'tool_calls':[{'index':0,'id':'call_1','type':'function','function':{'name':'bash','arguments':args[:20]}}]}}]},{'choices':[{'index':0,'delta':{'tool_calls':[{'index':0,'function':{'arguments':args[20:]}}]}}]}]
         raw=('\n\n'.join('data: '+json.dumps(p)for p in parts)+'\n\ndata: [DONE]\n').encode()
