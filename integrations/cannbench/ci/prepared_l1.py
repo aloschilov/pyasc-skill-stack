@@ -580,6 +580,8 @@ def main():
         choices=[
             "stage-private",
             "stage-public",
+            "stage-version-assessment",
+            "submit-version-assessment",
             "submit-private",
             "submit-public",
             "retry-partial",
@@ -592,6 +594,15 @@ def main():
     )
     args = parser.parse_args()
     base = Path.home() / ".local/state"
+    if args.action == "stage-version-assessment":
+        if not re.fullmatch(r"[0-9a-f]{64}", args.input):
+            parser.error("Expected the original successful qualification manifest SHA-256")
+        from version_assessment import stage as stage_assessment
+        destination = stage_assessment(base / "pyasc-cannbench-l1" / args.input,
+                                       base / "pyasc-cannbench-l1",
+                                       base / "pyasc-cannbench-smoke", ci_client())
+        print(destination.name)
+        return
     if args.action.startswith("stage-"):
         stage(
             Path(args.input),
@@ -616,7 +627,8 @@ def main():
     deadline = time.monotonic() + 4 * 3600
     if args.action != "collect":
         partial = args.action == "retry-partial"
-        public = manifest["visibility"] == "public" if partial else args.action == "submit-public"
+        assessment = args.action == "submit-version-assessment"
+        public = manifest["visibility"] == "public" if partial else args.action in ("submit-public", "submit-version-assessment")
         if manifest["visibility"] != ("public" if public else "private"):
             raise ValueError("Dispatch and manifest visibility differ")
         if (
@@ -628,7 +640,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             state = smoke.submit_once(
                 q, run, ledger, selections=OPERATORS, public=public,
-                allow_confirmed_jobs=True, retry_partial=partial
+                allow_confirmed_jobs=True, retry_partial=partial, version_assessment=assessment
             )
         print("Submission state:", state["phase"], state.get("job_id"), flush=True)
         if state.get("other_submitted_jobs") and state["phase"] == "submitted":
