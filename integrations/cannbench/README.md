@@ -521,3 +521,38 @@ profiling exception reject the receipt before any download. Its
 `job_sha256` binds the receipt to the saved raw response. CI compares
 the SHA-256 of the archive returned by CANNBench with the staged ZIP. For a
 public submission it also reads the job anonymously and verifies its score and identity.
+
+### Explicit assessment after catalog retirement
+
+`prepared_l1.py stage-version-assessment <parent manifest SHA-256>` prepares
+a separate **standard** assessment for the public Exp + SwiGLU transition
+from 2.1.0 to 2.1.1. It requires the original terminal successful job, strict
+`service-receipt.json`, original shared-ledger record and exact equality of
+the selected public tasks and catalog apart from the version. Preparation
+uses GET requests only. The original qualification, manifest, ZIP and ledger
+entry are preserved; the new manifest binds a compatibility receipt and
+the parent job/submission, manifest, receipt and record hashes. ZIP and
+qualification bytes remain identical.
+
+The explicit `submit-version-assessment <new manifest SHA-256>` action uses
+the same account lock, quota and outstanding-job checks as ordinary submissions.
+It rechecks the live parent and the full retained hardware receipt before
+creating one durable child intent. The child identity is deterministic from
+the unchanged ZIP and destination, not the staging directory. Neither a
+timeout, rejection, missing job ID nor a process interruption authorizes a
+second POST. Collect with the new manifest via `collect` or `l1-collect`;
+the ordinary submit path continues to deduplicate against the original ZIP.
+These staging/submission actions are CLI-only; no schedule or additional
+Actions dispatch option is enabled by this change.
+
+Public contract equality does **not** establish hidden-case eligibility,
+validator/scoring equivalence, or a performance gain. The child must return
+its own 2.1.1 standard 40/40 numerical and device-timing result. Standard
+cases do not exercise changed fallback paths. A hidden rerun of an accepted
+retired-version submission remains unsupported here: the SDK exposes no
+version selector and does not specify which catalog such a rerun uses.
+
+The first recorded child, `job_d99d346134b2`, passed standard 40/40 on 2.1.1
+with the unchanged qualified ZIP. Its score, per-case device evidence and
+remaining hidden/scoring limits are recorded in
+[verification status](../../docs/verification-status.md#immutable-package-standard-assessment--2026-12-04).

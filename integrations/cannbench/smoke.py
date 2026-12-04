@@ -232,10 +232,12 @@ def check_submission_slot(client, ledger, *, allow_confirmed_jobs=False, incompl
         if state.get('phase') in ('finished', 'rejected'):
             continue
         job_id = state.get('job_id')
+        from version_assessment import record_matches
+        ordinary_record = (path.stem == state.get('archive_sha256')
+                           and state.get('job_tag') == 'pyasc-smoke-' + path.stem[:24])
         if (not allow_confirmed_jobs or state.get('phase') != 'submitted'
                 or not job_id or not state.get('submission_id')
-                or path.stem != state.get('archive_sha256')
-                or state.get('job_tag') != 'pyasc-smoke-' + path.stem[:24]):
+                or not (ordinary_record or record_matches(path, state))):
             raise ValueError('Reconcile existing intent before another submission: ' + str(path))
         # Account list summaries can omit the submission ID. Verify the full job.
         job = client.get_job(job_id)['job']
@@ -292,10 +294,28 @@ def verify_partial_upload(run, record, state):
 
 
 def submit_once(queue, run, ledger, *, retry_maintenance=False, selections=None, public=False,
-                allow_confirmed_jobs=False, retry_partial=False):
+                allow_confirmed_jobs=False, retry_partial=False, version_assessment=False):
     manifest = verify(run)
     digest = manifest['files']['submission.zip']
     record = ledger / (digest + '.json')
+    tag = 'pyasc-smoke-' + digest[:24]
+    assessment = None
+    if bool(manifest.get('version_assessment')) != version_assessment:
+        raise ValueError('Version assessment requires its explicit submission action')
+    if version_assessment:
+        if retry_partial or retry_maintenance or not public:
+            raise ValueError('Version assessment is not an upload retry')
+        from version_assessment import validate
+        record, tag, assessment = validate(run, ledger)
+        if record.exists():
+            state = json.loads(record.read_text())
+            if (state.get('manifest_sha256') != sha(run/'manifest.json')
+                    or state.get('archive_sha256') != digest or state.get('job_tag') != tag
+                    or state.get('version_assessment') != assessment):
+                raise ValueError('Assessment already has an intent; collect its original run')
+            save(run/'state.json', state)
+            return state  # Includes rejection/UNKNOWN; never a second POST.
+        validate(run, ledger, queue)
     previous = []
     incomplete_record = None
     if retry_partial and not record.exists():
@@ -350,8 +370,11 @@ def submit_once(queue, run, ledger, *, retry_maintenance=False, selections=None,
         raise ValueError('Task/version changed since prepare; prepare a new run')
     state = {'phase': 'upload-intent', 'created_at': now(), 'run_dir': str(run),
              'manifest_sha256': sha(run/'manifest.json'), 'archive_sha256': digest,
-             'benchmark_slug': queue.benchmark_slug, 'job_tag': 'pyasc-smoke-' + digest[:24],
+             'benchmark_slug': queue.benchmark_slug, 'job_tag': tag,
              'job_id': None, 'previous_intents': previous}
+    if assessment is not None:
+        state['version_assessment'] = assessment
+        state['parent'] = manifest['version_assessment']
     receipts = external(run) / 'upload-responses'
     receipts.mkdir(mode=0o700, exist_ok=True)
     state['http_response_receipt'] = str(receipts / (uuid4().hex + '.json'))
@@ -410,6 +433,9 @@ def get_job_after_acceptance(client, run, state, job_id):
 def collect(queue, run, ledger):
     manifest = verify(run)
     record = ledger / (manifest['files']['submission.zip'] + '.json')
+    if manifest.get('version_assessment'):
+        from version_assessment import validate
+        record, _, _ = validate(run, ledger)
     state = json.loads(record.read_text())
     if state['manifest_sha256'] != sha(run/'manifest.json'):
         raise ValueError('Manifest differs from submission intent')
@@ -432,6 +458,9 @@ def collect(queue, run, ledger):
         raise ValueError('Hardware job identity differs from submission intent')
     if state.get('submission_id') and job.get('submission_id') != state['submission_id']:
         raise ValueError('Hardware submission identity mismatch')
+    if manifest.get('version_assessment'):
+        from version_assessment import validate_job
+        validate_job(job)
     state.update(job_id=job_id, submission_id=job.get('submission_id'), status=job.get('status'), checked_at=now())
     state['phase'] = 'finished' if state['status'] in TERMINAL else 'submitted'
     save(record, state); save(run/'state.json', state)
