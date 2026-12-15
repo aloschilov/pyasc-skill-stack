@@ -10,6 +10,7 @@ prerequisites or resource blocks do not count as successful coverage.
 | Fresh multi-operator generation in simulator | **Passed** for three GLM-5.3 candidates (add/reduce/broadcast), three deterministic patterns each, unchanged bytes and suppressed-launch controls. [Manual pilot, limits and archive checksum](../tests/generation/README.md#manual-pilot-2026-11-06). No NPU, performance or nightly claim. |
 | Generated official CANNBench cases in CaModel | Each accepted case passed the official comparison at seeds 19 and 23 and rejected both suppressed launches. The first cohort passed 1/3 on the first attempt and 3/3 in five attempts. [Case coverage by catalog revision and archive checksums](#cannbench-camodel-pilot) |
 | Fresh generation and hardware measurement | **Passed** for one GLM-5.3 SwiGlu candidate: 20/20 official cases, zero reported anti-cheat failures, device timings. [Durable result, revisions and checksum](hardware-lane.md). |
+| Immutable Exp + SwiGLU package, catalog 2.1.1 | **Passed** standard 40/40 with device timings and zero reported anti-cheat failures. The same qualified ZIP was assessed under the new catalog; changed BF16 fallback and hidden evaluation remain untested by this result. [Scores, identity and limits](#immutable-package-standard-assessment--2026-12-04). |
 | Performance improvement | **Not established**: the generated candidate's baseline/candidate geometric timing ratio is 0.017450287921005128x (slower). Service score is a separate metric. |
 | Other profile and recipe combinations | Offline regression scope only. The shared CANNBench recipe driver has no new hardware qualification; the manual simulator pilot above qualifies only its recorded executor/configuration. Historical results retain their original configurations. |
 | Separate reviewer automation | **Passed** for one fresh add candidate: two GLM-5.3 sessions, accepted static review, three Model launches, nine output/input checks and a rejecting suppressed-launch control. [Run, scope and durable archive](../tests/generation/review.md#manual-qualification-2026-11-06). Same model; no live repair was needed. |
@@ -36,6 +37,39 @@ qualified fixed Add experiment: canonical Ascend C versus PyASC with fusion
 off/on, matching runtime bytes, per-launch ticks, numerics and negative controls.
 Its descriptive ratios are not NPU performance claims; fusion emitted an
 identical binary in this sample.
+
+## Immutable package standard assessment — 2026-12-04
+
+[Job `job_d99d346134b2`](https://cannbench.com/workspace/jobs/job_d99d346134b2)
+passed all 20 Exp and 20 SwiGLU standard cases on catalog 2.1.1, with zero
+reported anti-cheat failures and positive final device-kernel timings. It
+assessed the unchanged qualified ZIP from `job_38bda5ceb991`, SHA256
+`aa6b9ab593ece885fa2bebb23ac7478827d006ab578b352980285644d58edb0b`.
+No generation or source repair occurred. The reported device was
+Ascend950PR_9599 with CANN 9.2.0 and torch_npu 2.10.0.
+
+| Operator | Service score | Geometric mean: baseline / candidate time |
+|---|---:|---:|
+| Exp | 73.96580873462483 | 1.3097418433697272× |
+| SwiGLU | 76.85701619729315 | 1.4381383718786875× |
+
+The total service score is **150.82282493191798**; timing ratios are separate
+metrics. The original BF16 standard score was 150.57101196570056 and the
+frozen standard incumbent remains 150.84657179885653. Matching public case
+contracts and baseline times do not establish deployed validator/scoring
+equivalence across versions. Frozen evaluator source semantics alone do not
+prove the service's `cann-bench-eq4-v1` mapping. Small timing differences
+between these assessments do not establish an improvement.
+
+Standard cases used retained specializations and did **not** exercise the
+changed BF16 fallback. This standard assessment supplies no hidden result
+for the child; the frozen overall target remains **242.68144616622570** and is not
+replaced by a mixture of component scores. Queue time was 9,242.013880 s;
+execution was 1,283.036181 s. This assessment consumed two credits.
+
+The [public result and all 40 case timings](https://github.com/aloschilov/pyasc-skill-stack/releases/download/qualification-cannbench-fallback-standard-20261204/cannbench-211-standard-evidence.tar.gz)
+have archive SHA256
+`1dbd322b7316746cc2d9fa28e6a35e48ee9ae6a9ccdde082ae2196e3e56f45dd`.
 
 ## Fallback guidance comparison — 2026-11-27
 
