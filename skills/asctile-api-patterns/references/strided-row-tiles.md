@@ -61,6 +61,42 @@ retained. These fixed-leaf Model intervals exclude host dispatch and do
 not establish hardware speed or improved generation from skills.
 [Control, manual derivative and all samples](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-row-useful-cap-model-20261127).
 
+When a taller tile leaves the grid short, compare resource-based row caps
+as tuning candidates rather than making full parallelism the objective.
+For positive rows R and observed AIV count N, exact ceiling division is
+`q = (R + N - 1) // N`. `R // N + 1` is one larger at exact multiples
+of N; rounding q up to a power of two can raise it further. Apply each
+cap to the existing UB-qualified tile and inspect the resulting
+`grid = min(N, ceildiv(R, T))`, not just the formula's description.
+Include exact multiples and neighboring row counts when checking tails.
+
+Two unchanged FP16 SwiGLU candidates compared rounded-ceiling with
+floor-plus-one at H=191, physical W=256, unroll 1 and `reuse_alloc=2`.
+The resource query returned N=64; their fallback of 72 was unused.
+
+| R | Rounded-ceiling T / grid / UB bytes | Floor-plus-one T / grid / UB bytes | Rounded / floor-plus-one ticks, ABBA / BAAB |
+| --- | --- | --- | --- |
+| 64 | 1 / 64 / 3072 | 2 / 32 / 6144 | 0.905222 / 0.905085 |
+| 128 | 2 / 64 / 6144 | 3 / 43 / 9216 | 1.092220 / 1.092041 |
+| 129 | 4 / 33 / 12288 | 3 / 43 / 9216 | 1.114384 / 1.114037 |
+
+The preference reversed: a 64-block grid was not uniformly faster than
+fewer blocks. Tile work, tail padding, grid and UB changed together;
+these measurements do not isolate a cause or measure simultaneous
+hardware occupancy. Exact ceiling division was not a third measured
+policy. Qualify and measure the legal choices on the intended workloads
+in both orders before selecting one. The emitted 12 bytes/lane apply
+only to this exact leaf; retain the distinct 16/20-byte coefficients above.
+
+This used pinned PyASC `ed793e45763498a0becc71f33cadca86ab94bda5`,
+CaModel `Ascend950PR_9599`, numerical seeds 19/47 and timing seed 19:
+12 qualification calls, 18 rejecting suppressed-launch controls and
+72 warmed samples. These synthetic-case simulator ticks establish no
+hardware speedup or fresh-generation benefit. The separate
+[four-session skill comparison](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-swiglu-parallelism-four-20261204)
+remains negative under its predefined criterion.
+[Unchanged sources, qualification and all samples](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-swiglu-retained-formulas-20261204).
+
 Exercise the selector with a smaller UB that fits only one iteration, a
 smaller UB that forces a shorter height, and short grids. Compare warmed
 task times and the full golden on the target.
