@@ -14,6 +14,12 @@ establishes packaged-kernel correctness and timings on the reported runner only.
 It does not qualify fresh generation, all operators, local hardware, or the
 simulator's suppressed-launch numerical-control contract.
 
+## Evaluator wheels
+
+See [PyAsc wheels for CANNBench](wheels/README.md) to build and qualify
+the `pyasc-cannbench` distribution for the CPython 3.13 evaluator. The
+AscTile workflow pins these tools and publishes approved wheels.
+
 ## Verify an official case in CaModel
 
 Start in the stack checkout with Git, Python 3.10+, Docker and a configured OpenCode provider.
