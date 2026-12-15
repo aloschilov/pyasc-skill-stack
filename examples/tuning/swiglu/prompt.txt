@@ -1,0 +1,22 @@
+Use the four installed skills to tune the supplied baseline.py for the finite contiguous 2D FP16 SwiGLU workload described in TUNING_TASK.md. Keep tensor arithmetic and the kernel unchanged. Qualify the baseline first, identify one specific opportunity from its returned measurements, record a hypothesis and intended parameter change in decision.json, and write one parameter-only candidate.py. Qualify that candidate once. If it qualifies, compare the two exact snapshots in all three fixed shape actions, sequentially and select using the documented conservative rule. If it does not improve, keep the baseline. Preserve failures; do not repair or propose a second candidate after evaluation.
+
+Use this sequence within the existing 12-response limit:
+1. In one response, load asctile-cannbench-kernel, asctile-syntax-constraints, asctile-api-patterns and asctile-build-run-verify with the native skill tool.
+2. In one response, use native read calls for baseline.py and TUNING_TASK.md in the project directory and references/strided-row-tiles.md under the asctile-api-patterns base directory returned by the skill tool. These paths are supplied; no directory listing, shell discovery or read of not-yet-written candidate.py or decision.json is needed.
+3. Invoke the baseline command alone and await its returned receipt.
+4. In one response, use two native write calls to record the hypothesis in decision.json and create candidate.py. Infer the parameter choice from the baseline receipt and skill guidance; no particular value or winner is prescribed.
+5. Invoke the variant command alone and await its returned receipt.
+6-8. If the variant qualifies, invoke compare-1, compare-2 and compare-3 in separate responses, awaiting each original receipt. If it is a known nonqualifying variant, skip these three actions and select the qualified baseline. An unknown outcome stops work; do not replay it.
+9. Use native write to update decision.json with the final selection, evidence hashes and rationale required by TUNING_TASK.md, preserving the original hypothesis and control fields. Do not edit the evaluated candidate.
+10. Invoke the decision command alone and await its returned verification receipt. Writing decision.json is not verification and does not complete the procedure.
+11. Only after receiving a passed decision receipt, finish with a short explanation of the outcome and limitations. If verification fails or the remaining budget cannot complete it, report the incomplete procedure; do not claim success or retry the command.
+Independent non-bash calls may share a response as described above. Every evaluator bash command must be the sole tool call in its response. Reserve a response for decision verification before the final explanation; the normal sequence uses 11 responses and leaves one of the unchanged 12 as headroom.
+
+Use native bash only for these exact synchronous commands, in this project directory:
+python3 -B @RECIPE@/tool.py baseline (timeout 300000 ms)
+python3 -B @RECIPE@/tool.py variant (timeout 300000 ms)
+python3 -B @RECIPE@/tool.py compare-1 (timeout 600000 ms)
+python3 -B @RECIPE@/tool.py compare-2 (timeout 600000 ms)
+python3 -B @RECIPE@/tool.py compare-3 (timeout 600000 ms)
+python3 -B @RECIPE@/tool.py decision (timeout 300000 ms)
+The parenthesized timeout is a bash tool argument, not part of the command. Do not invoke any other shell command or combine one with a read/write call. Use native read/write tools for files and the returned evaluator receipts as evidence. Complete the decision verification step before the final explanation. These are simulator ticks, not hardware performance.
