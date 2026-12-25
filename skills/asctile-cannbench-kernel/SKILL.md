@@ -31,6 +31,31 @@ When packaging AOT, follow the [coverage beyond public rows](references/local-va
 check: successful JIT dispatch does not prove that the shipped package contains
 its selected specialization. This does not widen a request for one named case.
 
+## Validate the generated entry point
+
+Before accepting a candidate, invoke its public wrapper on real CPU tensors
+under the selected simulator. Dispatch on `x.dtype` directly, never
+`x.dtype.name`. Raise a clear host error identifying an unsupported dtype.
+When a registry uses short strings, translate via a mapping from Torch dtype
+objects to registry keys. Map only registered types. If the registry has
+only float32, reject every other dtype with TypeError before lookup.
+Check both supported and unsupported tensors.
+
+Compile every device entry point separately and retain the failing symbol
+when tracing rejects a dependency. A plain Python function is fine on the
+host. Use a module-level JIT helper for device calls. An unused branch can
+still introduce an invalid dependency. Decorate tile helpers with `@a.jit`.
+Leave tile helper arguments and return values unannotated, as in
+`def transform(v):`. Keep address annotations on the entry point.
+
+Exercise a full panel followed by a partial panel in the generated code.
+Bind the valid extent once with `width = min(n - offset, tile)`. Rebinding
+a traced value to a Python integer fails lowering. Pass the same valid extent
+to both transfers. Keep the allocation shape constant. For example, use
+`a.copy_in(src, [offset], [tile], real_shape=[width], pad_value=0)` and
+`a.copy_out(result, dst, [offset], real_shape=[width])`. Compare the
+entire output after synchronization.
+
 ## AscTile snapshot
 
 Use the runtime/source pin recorded by the current run's manifest. The manual
