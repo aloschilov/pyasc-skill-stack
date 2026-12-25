@@ -15,12 +15,15 @@ New tile kernels use `@asctile.jit`; `@asc2.jit` is obsolete.
 - assignments and annotated assignments
 - `if`/`elif`/`else` and ternary expressions
 - `for` with compile-time Python `range` or device `asctile.range`
-- `while`
 - arithmetic, comparison, bitwise, unary, and boolean operators
 - tuple/list creation, indexing, and slicing where the compiler can resolve
   the involved types
 - calls to module-level JIT helpers and current pyasc builtins
 - assertions with simple/f-string messages
+
+The pinned simulator rejects `while` in JIT functions. When the bound is
+known, use a counted device loop and preserve the original iteration domain.
+Host Python loops remain legal. Recheck the compiler before changing this rule.
 
 Inside a device loop use only keywords present in the selected source.
 AscTile `asctile.range` supports `unroll_factor` and `gm_barrier`; it does

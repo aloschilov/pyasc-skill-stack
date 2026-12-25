@@ -1,0 +1,32 @@
+{
+  "base": "795cfdef543f0b288bd65d2fa4372abe84e9e724",
+  "prompt": "Do not call tools. Return the module directly.\n\n\nUse the supplied task contract and the requested output path. For a named\nsimulator case, write the public operator for that row's shape, dtype and\nattributes. The evaluator imports your module and checks the entire file.\nPut test inputs, the Torch oracle and assertions in the evaluator, including\nwhen you would normally use a standalone `__main__` self-test. If the caller\nowns verification, read the named case, its public signature and the relevant\noperator pattern, then write the complete module at the requested path. The\nlocal-validation and submission guides apply when you own those steps. Check\nthat the wrapper defines its launch grid and bounds every store by the\nallocated output shape before handing the file back.\n\nFor a from-scratch full-suite SwiGLU, use the\n[split-half layout dispatch](../asctile-api-patterns/SKILL.md#choose-a-memory-layout-for-split-half-swiglu)\nwhen writing the entry point and device kernels. Follow each reachable\nbranch from the public callable through its actual DMA and gather operations.\nCheck that a short BF16 pair and a wider short BF16 half-row reach the slab\nkernel, a moderate row reaches the strided kernel and a wide stream reaches\nthe chunk kernel. These are geometry checks on the generated code.\n\nFor a full operator submission, the public rows are examples of the supported\ncontract, not the only shapes that need an efficient implementation. Plan a\nvectorized route for other legal shapes before adding exact-shape fast paths.\nWhen packaging AOT, follow the [coverage beyond public rows](references/local-validation.md#coverage-beyond-public-rows)\ncheck: successful JIT dispatch does not prove that the shipped package contains\nits selected specialization. This does not widen a request for one named case.\n\n\nCANN 9.2, PyAsc. Adapt the following single-row KDA panel load for n=97, tile=64. There are exactly two nonempty panels. A bug allows the first transfer to exceed its buffer capacity. Add a bounds check before issuing the transfers: if the remaining width exceeds the panel capacity limit it to that capacity. Keep the partial final transfer. You may rewrite the width computation. Keep the public interface.\nReturn the whole Python module only. No commentary or tests.\nimport torch\nfrom asc.experimental import asctile as a\n\n@a.jit\ndef kernel(x: a.GlobalAddress, y: a.GlobalAddress, n: int, tile: a.ConstExpr[int]):\n    src = a.global_tensor(x, [n])\n    dst = a.global_tensor(y, [n])\n    for i in a.range(2, unroll_factor=1):\n        col = i * tile\n        rw = n - col\n        v = a.copy_in(src, [col], [tile], real_shape=[rw], pad_value=0)\n        a.copy_out(v + 3.0, dst, [col], real_shape=[rw])\n\ndef invoke(x, y):\n    kernel[1](x, y, x.numel(), 64)\n",
+  "attempts": [
+    {
+      "model": "gateway/glm-5.3",
+      "variant": "low",
+      "trial": 2,
+      "session": "777f2931d28137ae28e09e122fa576031b68f05296e5440ea0e4304afa8c8d9c",
+      "prompt": "b8f5f8ba7684bf21a6fb0a8eff496216bb79bdddf9e341473ea43c774ef76963",
+      "events": [
+        "step_start",
+        "text",
+        "step_finish"
+      ],
+      "response": "```python\nimport torch\nfrom asc.experimental import asctile as a\n\n\n@a.jit\ndef kernel(x: a.GlobalAddress, y: a.GlobalAddress, n: int, tile: a.ConstExpr[int]):\n    src = a.global_tensor(x, [n])\n    dst = a.global_tensor(y, [n])\n    for i in a.range(2, unroll_factor=1):\n        col = i * tile\n        rw = n - col\n        if rw > tile:\n            rw = tile\n        v = a.copy_in(src, [col], [tile], real_shape=[rw], pad_value=0)\n        a.copy_out(v + 3.0, dst, [col], real_shape=[rw])\n\n\ndef invoke(x, y):\n    kernel[1](x, y, x.numel(), 64)\n```"
+    },
+    {
+      "model": "gateway/glm-5.3",
+      "variant": "low",
+      "trial": 3,
+      "session": "996104ac805eb1657a113a4a46a1ac510b0f07809e43c5f556ed31a71030aed7",
+      "prompt": "b8f5f8ba7684bf21a6fb0a8eff496216bb79bdddf9e341473ea43c774ef76963",
+      "events": [
+        "step_start",
+        "text",
+        "step_finish"
+      ],
+      "response": "```python\nimport torch\nfrom asc.experimental import asctile as a\n\n@a.jit\ndef kernel(x: a.GlobalAddress, y: a.GlobalAddress, n: int, tile: a.ConstExpr[int]):\n    src = a.global_tensor(x, [n])\n    dst = a.global_tensor(y, [n])\n    for i in a.range(2, unroll_factor=1):\n        col = i * tile\n        rw = n - col\n        if rw > tile:\n            rw = tile\n        v = a.copy_in(src, [col], [tile], real_shape=[rw], pad_value=0)\n        a.copy_out(v + 3.0, dst, [col], real_shape=[rw])\n\ndef invoke(x, y):\n    kernel[1](x, y, x.numel(), 64)\n```"
+    }
+  ]
+}

@@ -27,6 +27,8 @@ SINGLE_TEST=""
 # verification phase after it were unreachable, and the run was recorded as a
 # skip. Keep INTEGRATION_TIMEOUT comfortably above PYASC_AGENT_TIMEOUT.
 TIMEOUT=300
+# One shell test runs the entire Python suite, including multi-trial fixtures.
+PYTHON_SUITE_TIMEOUT=600
 INTEGRATION_TIMEOUT="${PYASC_INTEGRATION_TIMEOUT:-1800}"
 VERBOSE=false
 OUTPUT_FORMAT="text"
@@ -52,7 +54,7 @@ Options:
   --platform PLATFORM   Agent platform: opencode (default)
   --runtime             Enable pyasc runtime verification in L3 tests
   --test, -t NAME       Run a single test file (relative to tests/)
-  --timeout SECONDS     Per-test timeout (default: 300)
+  --timeout SECONDS     Per-test timeout (default 300, Python suite 600)
   --verbose, -v         Show verbose output
   --output FORMAT       Output format (text/json)
   --eval-results        After tests, run eval-report.sh and save to .eval-history/
@@ -84,7 +86,7 @@ while [[ $# -gt 0 ]]; do
         --platform)       PLATFORM="$2"; shift 2 ;;
         --runtime)        RUNTIME_CHECK=true; shift ;;
         --test|-t)        SINGLE_TEST="$2"; shift 2 ;;
-        --timeout)        TIMEOUT="$2"; shift 2 ;;
+        --timeout)        TIMEOUT="$2"; PYTHON_SUITE_TIMEOUT="$2"; shift 2 ;;
         --verbose|-v)     VERBOSE=true; shift ;;
         --output)         OUTPUT_FORMAT="$2"; shift 2 ;;
         --eval-results)   EVAL_RESULTS=true; shift ;;
@@ -132,7 +134,7 @@ echo ""
 echo "  Platform: $PLATFORM"
 echo "  Runtime:  $RUNTIME_CHECK"
 echo "  Python:   $PYTHON"
-echo "  Timeout:  ${TIMEOUT}s"
+echo "  Timeout:  ${TIMEOUT}s (Python suite ${PYTHON_SUITE_TIMEOUT}s)"
 echo ""
 
 if $RUN_AGENTIC || $RUN_ALL || $RUN_INTEGRATION; then
@@ -161,6 +163,7 @@ run_test_file() {
 
     local budget="$TIMEOUT"
     case "$rel_path" in
+        unit/tools/test-verification-contract.sh) budget="$PYTHON_SUITE_TIMEOUT" ;;
         integration/*) budget="$INTEGRATION_TIMEOUT" ;;
     esac
 

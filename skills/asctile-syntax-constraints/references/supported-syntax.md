@@ -1,10 +1,17 @@
 # Supported selected-runtime JIT syntax
 
 AscTile supports ordinary assignments, annotated assignments,
-`if`/`elif`/`else`, ternary expressions, `while`, compile-time Python `range`,
+`if`/`elif`/`else`, ternary expressions, compile-time Python `range`,
 device `asctile.range`, arithmetic/comparison/bitwise/boolean operators,
 module-level JIT helper calls, tuple/list construction and indexing when types
 are resolvable, slicing, assertions, and top-level returns from device helpers.
+
+The pinned compiler rejects runtime `while` in a JIT body. For two panels
+starting at zero use `for i in asctile.range(2, unroll_factor=1):`. For a
+runtime length divisible by 64, iterate over the panel count with
+`for i in a.range(n // 64, unroll_factor=1):` and compute the offset as
+`i * 64` when AscTile is imported as `a`. For an early exit, derive an
+equivalent bound and guard the work. Ordinary Python host loops are unaffected.
 
 ```python
 @asctile.jit
