@@ -113,10 +113,12 @@ bounded by the output-token cap. No automatic model fallback or hidden repair is
 allowed. Additional attempts, if configured, are fresh restarts; reviewer/tuner
 repairs belong to #20 and are currently zero.
 
-Specification version 2 explicitly selects `cloud-glm-5.3-low` and the expected
-response ID `glm-5-3-260814` for every leg. It inherits tasks/runtime/budgets from
+The current paired experiment selects `volcengine-glm-5.3-low` and requires
+the exact response ID `volcengine/glm-5.3` for all 24 trials. Compare
+protocols only within that cohort. Earlier cohorts using `glm-5-3-260814`
+retain their own provenance. It inherits tasks/runtime/budgets from
 the seed matrix and binds its own profile in the plan. The qualified single-run
-matrix keeps `cloud-glm-5.3`. The new profile keeps thinking enabled and requests
+matrix uses `volcengine-glm-5.3`. The paired profile keeps thinking enabled and requests
 `reasoning_effort=low`, a supported GLM-5.3 setting in the
 [provider API](https://docs.z.ai/api-reference/llm/chat-completion). An observed
 response ID does not establish an immutable provider weights revision.

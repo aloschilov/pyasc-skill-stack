@@ -106,9 +106,7 @@ def build_plan(root=ROOT, matrix=DEFAULT_MATRIX, model_override=None):
     from generation_models import configuration
     model_configuration = configuration(config)
     model = config.get('model')
-    if not isinstance(model, str) or model.count('/') != 1:
-        raise ValueError('Profile must select an explicit provider/model')
-    provider, model_name = model.split('/')
+    provider, model_name = model.split('/', 1)
     entry = config.get('provider', {}).get(provider, {}).get('models', {}).get(model_name, {})
     model_limit = entry.get('limit', {}).get('output')
     if type(model_limit) is not int or limits['output_tokens_per_response'] > model_limit:

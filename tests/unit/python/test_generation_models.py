@@ -31,6 +31,19 @@ def planned(config):
 
 
 class ProfileBindings(unittest.TestCase):
+    def test_gateway_route_is_part_of_the_model_identity(self):
+        plan = build_plan()['model']
+        self.assertEqual(plan['requested'], 'gateway/volcengine/glm-5.3')
+        self.assertEqual(plan['expected_response'], 'volcengine/glm-5.3')
+        self.assertEqual(plan['configuration']['model_options']['reasoningEffort'], 'high')
+        cfg = profile('gateway')
+        for name in ('/model-v1', '../model-v1', 'route/', 'route/a/b', 'route/model-v1'):
+            cfg['model'] = 'gateway/' + name
+            with self.assertRaises(ValueError):
+                models.configuration(cfg)
+        # A profile with the original unqualified model still resolves independently.
+        self.assertEqual(models.configuration(profile())['provider'], 'selected')
+
     def test_wire_settings_distinguish_omitted_and_explicit_null_without_guessing_defaults(self):
         for body in ({'max_tokens': 8192}, {'max_tokens': 8192, 'temperature': None},
                 {'max_tokens': 8192, 'temperature': 0.2, 'seed': 123, 'reasoning_effort': 'low'}):

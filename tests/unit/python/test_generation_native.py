@@ -14,7 +14,7 @@ from generation_native import capture_empty_session, early_output_cap, validate_
 from generation_plan import digest
 
 
-def database_fixture(private, project, text):
+def database_fixture(private, project, text, model_id='glm-5.3'):
     database = private/'data/opencode/opencode.db'; database.parent.mkdir(parents=True)
     with closing(sqlite3.connect(database)) as db, db:
         db.executescript('''
@@ -26,10 +26,10 @@ def database_fixture(private, project, text):
         db.execute('INSERT INTO project VALUES (?,?)', ('global', str(project)))
         db.execute('INSERT INTO session VALUES (?,?,?,?,?)', ('ses_fixture', 'global', None, str(project), '1.19.0'))
         db.execute('INSERT INTO message VALUES (?,?,?)', ('msg_user', 'ses_fixture', json.dumps({
-            'role':'user', 'agent':'build', 'summary':{'diffs':[]}, 'model':{'providerID':'gateway','modelID':'glm-5.3'}})))
+            'role':'user', 'agent':'build', 'summary':{'diffs':[]}, 'model':{'providerID':'gateway','modelID':model_id}})))
         db.execute('INSERT INTO message VALUES (?,?,?)', ('msg_assistant', 'ses_fixture', json.dumps({
             'role':'assistant','parentID':'msg_user','agent':'build','mode':'build',
-            'modelID':'glm-5.3','providerID':'gateway','path':{'cwd':str(project),'root':str(project)}})))
+            'modelID':model_id,'providerID':'gateway','path':{'cwd':str(project),'root':str(project)}})))
         db.execute('INSERT INTO part VALUES (?,?,?)', ('ses_fixture','msg_user',json.dumps({'type':'text','text':text})))
     return database
 

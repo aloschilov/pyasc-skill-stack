@@ -130,7 +130,7 @@ def checked_plan(plan):
 
 
 def profile_settings(config):
-    provider, model = config['model'].split('/')
+    provider, model = config['model'].split('/', 1)
     selected = config['provider'][provider]['models'][model]
     options, limits = selected.get('options', {}), selected.get('limit', {})
     require(set(options) <= {'thinking', 'reasoningEffort', 'reasoning_effort'}, 'Unknown model settings schema')

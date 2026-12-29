@@ -57,7 +57,7 @@ def build_review(root=ROOT, tuning=None):
         for field, value in spec[role].items():
             require(type(value) is int and 0 < value <= LIMITS[field], 'Invalid '+role+' '+field)
         profile = json.loads(resource(root, 'integrations/opencode/profiles/'+common['model']['profile']+'.json'))
-        provider, model = common['model']['requested'].split('/')
+        provider, model = common['model']['requested'].split('/', 1)
         require(spec[role]['output_tokens_per_response'] <= profile['provider'][provider]['models'][model]['limit']['output'], 'Role exceeds model output limit')
     inputs = common['source_sha256']
     for name in (SPEC, '.github/workflows/generation-review.yml'):
@@ -148,7 +148,7 @@ def session(attempt, plan, role, source, contract, inputs):
 def role_config(selected, role, source, context, project, before):
     outputs = ['review.json'] if role == 'reviewer' else ['candidate.py', 'design.md']
     config = json.loads(resource(source, 'integrations/opencode/profiles/'+selected['model']['profile']+'.json'))
-    provider, model = selected['model']['requested'].split('/')
+    provider, model = selected['model']['requested'].split('/', 1)
     require(config['provider'][provider]['npm'] == '@ai-sdk/openai-compatible', 'Unsupported role provider')
     config.update(enabled_providers=[provider], small_model=selected['model']['requested'],
         skills={'paths': [str(context/'skills')]}, agent={'build': {'steps': selected['limits']['rounds_per_attempt']}}, compaction={'auto': False})

@@ -34,9 +34,9 @@ def configuration(config):
     """Public, versioned declaration; environment values are never read here."""
     require(isinstance(config, dict), 'Invalid provider profile')
     model = config.get('model')
-    require(isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+', model),
+    require(isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9_.-]+/(?:[A-Za-z0-9_-]+/)?[A-Za-z0-9_.:-]+', model),
         'Profile must select an explicit provider/model')
-    provider, name = model.split('/')
+    provider, name = model.split('/', 1)
     providers = config.get('provider', {})
     require(isinstance(providers, dict) and set(providers) == {provider}, 'Bounded profiles must declare only the selected provider')
     selected = providers[provider]
