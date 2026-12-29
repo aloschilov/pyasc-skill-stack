@@ -230,7 +230,17 @@ exact Release baseline and checksum are checked before any generation. The polic
 snapshot/hash and controller hash are retained separately from execution inputs;
 changing the enable flag does not silently requalify an incompatible executor.
 
-The current policy selects [qualification-generation-45936861357](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-generation-45936861357)
+The current policy selects [qualification-generation-52485765362](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-generation-52485765362)
+on `4a18755`, archive SHA256
+`2cc70c99be79154cf8a36907c6b9f79e6421acb491668e505ed1757231e02336`.
+[CI 52485765362](https://github.com/aloschilov/pyasc-skill-stack/actions/runs/52485765362)
+qualified Add, ReduceSum and Broadcast with OpenCode 1.19.0 on the explicit Volcengine route.
+The run recorded nine CaModel launches, 21 numerical checks and three rejecting
+suppressed-launch controls. All 13 responses reported `volcengine/glm-5.3`.
+The executor used 143,360 input tokens and 8,241 output tokens over 434.74 seconds.
+Only runs with the same route and compatible execution inputs belong in this series.
+
+The preceding policy selected [qualification-generation-45936861357](https://github.com/aloschilov/pyasc-skill-stack/releases/tag/qualification-generation-45936861357)
 on `b7706fd`, archive SHA256
 `4a39e4e437c0feec7d0a4afd45e71996cc6ca62c88d24d2496e2aa211c4f0138`.
 [CI 45936861357](https://github.com/aloschilov/pyasc-skill-stack/actions/runs/45936861357)
