@@ -69,7 +69,9 @@ are excluded. Older receipts lacking this record do not establish those settings
 | Templates | Configuration |
 |---|---|
 | `cloud-glm-5.3` | Gateway profile (see qualification scope below); `OPENCODE_BASE_URL`, `OPENCODE_API_KEY` |
-| `cloud-glm-5.3-low` | Explicit low-reasoning paired experiment; same gateway variables, separate unqualified configuration |
+| `cloud-glm-5.3-low` | Previous paired profile using the unqualified GLM-5.3 alias |
+| `volcengine-glm-5.3` | Nightly, explicit `volcengine/glm-5.3` route, high reasoning, same gateway variables |
+| `volcengine-glm-5.3-low` | Paired experiment, same explicit route, low reasoning |
 | `cloud-default` and other `cloud-*` templates | Historical DashScope configurations; `DASHSCOPE_API_KEY` |
 | `local-*` templates | Ollama configurations; `OLLAMA_BASE_URL` |
 

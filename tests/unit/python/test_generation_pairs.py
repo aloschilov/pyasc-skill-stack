@@ -68,17 +68,19 @@ class PairedDesign(unittest.TestCase):
                 pairs.build_pairs()
 
     def test_paired_model_is_explicit_equal_in_all_legs_and_keeps_single_profile(self):
-        self.assertEqual(pairs.build_plan()['model']['profile'], 'cloud-glm-5.3')
+        self.assertEqual(pairs.build_plan()['model']['profile'], 'volcengine-glm-5.3')
         self.assertEqual(self.plan['spec']['schema_version'], 2)
-        self.assertEqual(self.plan['common']['model']['profile'], 'cloud-glm-5.3-low')
+        self.assertEqual(self.plan['common']['model']['profile'], 'volcengine-glm-5.3-low')
         self.assertEqual(self.plan['common']['cells'], pairs.build_plan()['cells'])
         for trial in self.plan['trials']:
             model = pairs.trial_plan(self.plan, trial)['model']
             self.assertEqual(model, self.plan['common']['model'])
+            self.assertEqual(model['requested'], 'gateway/volcengine/glm-5.3')
+            self.assertEqual(model['expected_response'], 'volcengine/glm-5.3')
             config = pairs.read(ROOT/'integrations/opencode/profiles'/str(model['profile']+'.json'))
-            self.assertEqual(config['provider']['gateway']['models']['glm-5.3']['options']['reasoningEffort'], 'low')
+            self.assertEqual(config['provider']['gateway']['models']['volcengine/glm-5.3']['options']['reasoningEffort'], 'low')
         original = pairs.resource
-        for invalid in (None, {'profile': 'cloud-glm-5.3-low'}, {'profile': 'cloud-glm-5.3-low', 'response_model': 'observed', 'cells': []}):
+        for invalid in (None, {'profile': 'volcengine-glm-5.3-low'}, {'profile': 'volcengine-glm-5.3-low', 'response_model': 'observed', 'cells': []}):
             def changed(root, name):
                 data = original(root, name)
                 if name != pairs.SPEC: return data
@@ -174,7 +176,8 @@ class PairedDesign(unittest.TestCase):
             def client(argv,directory,name,*args,**kwargs):
                 if name=='generation':
                     (attempt/'generation.stdout').write_text('')
-                    database_fixture(attempt/'private',attempt/'project',protocols.provider_prompt(argv[-1]))
+                    database_fixture(attempt/'private', attempt/'project', protocols.provider_prompt(argv[-1]),
+                                     model_id='volcengine/glm-5.3')
                 return {'exit_code':0}
             with patch.object(executor,'BudgetGate') as factory, patch.object(executor,'command',side_effect=client), \
                  patch.object(executor,'budget_server',return_value=nullcontext('http://127.0.0.1/v1')), \

@@ -112,7 +112,7 @@ def native_trace(events, skills, *, allow_client_error=False):
 
 
 def configure(config, plan, context, project):
-    limits = plan['limits']; model = plan['model']['requested']; provider, model_id = model.split('/')
+    limits = plan['limits']; model = plan['model']['requested']; provider, model_id = model.split('/', 1)
     if config['provider'][provider].get('npm') != '@ai-sdk/openai-compatible':
         raise Blocked('Budget gate supports only OpenAI-compatible Chat Completions')
     config['enabled_providers'] = [provider]
@@ -161,7 +161,7 @@ def provider_credentials(plan):
 
 def run_session(attempt, plan, project, config, prompt, observe_request=None):
     """One fresh OpenCode session using the shared measured provider gate."""
-    limits = plan['limits']; model = plan['model']['requested']; provider, model_id = model.split('/')
+    limits = plan['limits']; model = plan['model']['requested']; provider, model_id = model.split('/', 1)
     state = attempt/'private'
     state.mkdir(mode=0o700, exist_ok=True)
     if any(state.iterdir()): raise Blocked('Existing private session is never replayed')
@@ -209,7 +209,7 @@ def run_session(attempt, plan, project, config, prompt, observe_request=None):
 
 
 def generate(attempt, plan, contract, context):
-    limits = plan['limits']; model = plan['model']['requested']; provider, model_id = model.split('/')
+    limits = plan['limits']; model = plan['model']['requested']; provider, model_id = model.split('/', 1)
     project = attempt/'project'; project.mkdir()
     state = attempt/'private'; state.mkdir(mode=0o700)
     skills = {s: context/'skills'/s for s in plan['skills']}

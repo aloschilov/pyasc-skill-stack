@@ -101,11 +101,11 @@ class GenerationPlanning(unittest.TestCase):
         self.assertNotEqual(before, planner.digest(planner.canonical(self.plan())))
 
     def test_profile_budget_and_external_symlink_fail(self):
-        path=self.root/'integrations/opencode/profiles/cloud-glm-5.3.json'
-        data=json.loads(path.read_text());data['provider']['gateway']['models']['glm-5.3']['limit']['output']=1
+        path=self.root/'integrations/opencode/profiles/volcengine-glm-5.3.json'
+        data=json.loads(path.read_text());data['provider']['gateway']['models']['volcengine/glm-5.3']['limit']['output']=1
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, 'model output limit'):self.plan()
-        path.unlink();path.symlink_to(ROOT/'integrations/opencode/profiles/cloud-glm-5.3.json')
+        path.unlink();path.symlink_to(ROOT/'integrations/opencode/profiles/volcengine-glm-5.3.json')
         with self.assertRaisesRegex(ValueError, 'external input'):self.plan()
 
     def test_case_parser_does_not_evaluate_expressions_and_rejects_duplicates(self):

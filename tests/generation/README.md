@@ -75,10 +75,17 @@ the distinction between omitted and explicit-null settings. Historical receipts
 remain readable without acquiring this new evidence. Unspecified defaults and
 immutable provider weights revisions stay unknown; recording a setting does not
 prove the provider honored it.
-Matrix schema 2 separately pins the requested alias (`gateway/glm-5.3`) and
-expected provider response ID (`glm-5-3-260814`). That reported ID is retained as
-model revision metadata, not a claim of immutable model weights. Any unlisted
-response ID is rejected; no automatic model fallback is accepted.
+The nightly matrix requests `gateway/volcengine/glm-5.3`. OpenCode uses
+`gateway` as the provider and forwards the full `volcengine/glm-5.3` route.
+Every response must report exactly `volcengine/glm-5.3`. The ID identifies
+the observed route. Immutable weights remain unverified.
+
+The previous series requested `gateway/glm-5.3` and required
+`glm-5-3-260814`. [Run 51853873806](https://github.com/aloschilov/pyasc-skill-stack/actions/runs/51853873806)
+and [run 52422270672](https://github.com/aloschilov/pyasc-skill-stack/actions/runs/52422270672)
+returned `glm-5.3` and failed identity verification. Keep those attempts
+and the earlier baseline separate from the routed series.
+
 A local Chat Completions gate replaces the provider URL/key for this
 process and reserves each request before forwarding it. It sets `max_tokens`,
 requires complete usage (including reasoning), and rejects additional requests

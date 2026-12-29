@@ -69,7 +69,7 @@ def capture_empty_session(private, project, model, rendered_prompt):
         check(all(r['session_id'] == session['id'] for r, _ in messages), 'Cross-session messages')
         check(sorted(m.get('role', '') for _, m in messages) == ['assistant', 'user'], 'Unexpected native message roles')
         user, assistant = (next((r, m) for r, m in messages if m['role'] == role) for role in ('user', 'assistant'))
-        provider, selected = model.split('/')
+        provider, selected = model.split('/', 1)
         check(user[1].get('model') == {'providerID': provider, 'modelID': selected} and user[1].get('agent') == 'build'
             and user[1].get('summary') in (None, {'diffs': []}), 'Unexpected native user request')
         check(assistant[1].get('parentID') == user[0]['id'] and assistant[1].get('modelID') == selected

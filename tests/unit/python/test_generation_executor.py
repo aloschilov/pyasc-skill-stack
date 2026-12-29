@@ -478,10 +478,10 @@ class ProviderContracts(unittest.TestCase):
                 self.assertEqual(options['apiKey'], '{env:PYASC_GATE_TOKEN}')
                 self.assertEqual(options['headerTimeout'], plan['limits']['generation_seconds_per_attempt'] * 1000 + 1000)
                 self.assertLessEqual(seconds, plan['limits']['generation_seconds_per_attempt'])
-                self.assertEqual(config['provider']['gateway']['models'][plan['model']['requested'].split('/')[1]]['limit']['output'],
+                self.assertEqual(config['provider']['gateway']['models'][plan['model']['requested'].split('/', 1)[1]]['limit']['output'],
                                  plan['limits']['output_tokens_per_response'])
                 request = urllib.request.Request(options['baseURL']+'/chat/completions',
-                    data=json.dumps({'model':plan['model']['requested'].split('/')[1], 'stream':True}).encode(),
+                    data=json.dumps({'model':plan['model']['requested'].split('/', 1)[1], 'stream':True}).encode(),
                     headers={'Authorization':'Bearer '+env['PYASC_GATE_TOKEN']})
                 with urllib.request.urlopen(request) as response: response.read()
                 events = [{'sessionID':'fresh-session', 'type':'tool_use', 'part':{'tool':'skill',
