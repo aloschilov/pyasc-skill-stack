@@ -1,0 +1,6 @@
+{
+  "clamp": ["UnsupportedSyntaxError", "was re-assigned to an object with different type: initial type is PlainValue, new type is int"],
+  "helper": ["RuntimeError", "Unsupported function referenced: <function plain"],
+  "dtype": ["AttributeError", "'torch.dtype' object has no attribute 'name'"],
+  "loop": ["UnsupportedSyntaxError", "'while' statement is not supported in JIT function"]
+}

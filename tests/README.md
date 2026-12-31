@@ -6,6 +6,9 @@ The canonical entry point is [`run-tests.sh`](run-tests.sh).
 
 ---
 
+See the [CaModel merge check for issues 98–101](integration/issue_gate/README.md)
+for the generation trials, nine Docker stages per issue and activation on main.
+
 ## Quick start
 
 From the repository root:

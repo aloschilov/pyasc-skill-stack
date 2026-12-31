@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository == 'aloschilov/pyasc-skill-stack'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.repository == 'aloschilov/pyasc-skill-stack'
     runs-on: [self-hosted, arm64]
     timeout-minutes: 10
     outputs:

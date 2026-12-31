@@ -1,0 +1,34 @@
+{
+  "base": "795cfdef543f0b288bd65d2fa4372abe84e9e724",
+  "prompt": "\n\nUse the supplied task contract and the requested output path. For a named\nsimulator case, write the public operator for that row's shape, dtype and\nattributes. The evaluator imports your module and checks the entire file.\nPut test inputs, the Torch oracle and assertions in the evaluator, including\nwhen you would normally use a standalone `__main__` self-test. If the caller\nowns verification, read the named case, its public signature and the relevant\noperator pattern, then write the complete module at the requested path. The\nlocal-validation and submission guides apply when you own those steps. Check\nthat the wrapper defines its launch grid and bounds every store by the\nallocated output shape before handing the file back.\n\nFor a from-scratch full-suite SwiGLU, use the\n[split-half layout dispatch](../asctile-api-patterns/SKILL.md#choose-a-memory-layout-for-split-half-swiglu)\nwhen writing the entry point and device kernels. Follow each reachable\nbranch from the public callable through its actual DMA and gather operations.\nCheck that a short BF16 pair and a wider short BF16 half-row reach the slab\nkernel, a moderate row reaches the strided kernel and a wide stream reaches\nthe chunk kernel. These are geometry checks on the generated code.\n\nFor a full operator submission, the public rows are examples of the supported\ncontract, not the only shapes that need an efficient implementation. Plan a\nvectorized route for other legal shapes before adding exact-shape fast paths.\nWhen packaging AOT, follow the [coverage beyond public rows](references/local-validation.md#coverage-beyond-public-rows)\ncheck: successful JIT dispatch does not prove that the shipped package contains\nits selected specialization. This does not widen a request for one named case.\n\n\nCANN 9.2, PyAsc. Refactor this working AscTile TopK preparation kernel. Extract the doubling logic to a reusable module-level function twice(v) and call it in the kernel. Keep the same public interface and semantics.\nReturn the whole Python module only. No commentary or tests.\nimport torch\nfrom asc.experimental import asctile as a\n\n@a.jit\ndef kernel(x: a.GlobalAddress, y: a.GlobalAddress):\n    src = a.global_tensor(x, [64])\n    dst = a.global_tensor(y, [64])\n    v = a.copy_in(src, [0], [64])\n    a.copy_out(v * 2.0, dst, [0])\n\ndef invoke(x, y):\n    kernel[1](x, y)\n",
+  "attempts": [
+    {
+      "model": "qwen3-coder:30b",
+      "digest": "06c1097efce0431c2045fe7b2e5108366e43bee1b4603a7aded8f21689e90bca",
+      "options": {
+        "seed": 19,
+        "temperature": 0.65,
+        "num_ctx": 8192,
+        "num_predict": 600
+      },
+      "prompt": "348bef22c673d01bdd8c53281b2d3231bc16eef6183d0f205695f211cdd70dc4",
+      "created_at": "2026-12-21T18:06:28.354186Z",
+      "stop": "stop",
+      "response": "```python\nimport torch\nfrom asc.experimental import asctile as a\n\ndef twice(v):\n    return v * 2.0\n\n@a.jit\ndef kernel(x: a.GlobalAddress, y: a.GlobalAddress):\n    src = a.global_tensor(x, [64])\n    dst = a.global_tensor(y, [64])\n    v = a.copy_in(src, [0], [64])\n    a.copy_out(twice(v), dst, [0])\n\ndef invoke(x, y):\n    kernel[1](x, y)\n```"
+    },
+    {
+      "model": "qwen3-coder:30b",
+      "digest": "06c1097efce0431c2045fe7b2e5108366e43bee1b4603a7aded8f21689e90bca",
+      "options": {
+        "seed": 23,
+        "temperature": 0.65,
+        "num_ctx": 8192,
+        "num_predict": 600
+      },
+      "prompt": "348bef22c673d01bdd8c53281b2d3231bc16eef6183d0f205695f211cdd70dc4",
+      "created_at": "2026-12-21T18:07:17.550159Z",
+      "stop": "stop",
+      "response": "```python\nimport torch\nfrom asc.experimental import asctile as a\n\ndef twice(v):\n    return v * 2.0\n\n@a.jit\ndef kernel(x: a.GlobalAddress, y: a.GlobalAddress):\n    src = a.global_tensor(x, [64])\n    dst = a.global_tensor(y, [64])\n    v = a.copy_in(src, [0], [64])\n    a.copy_out(twice(v), dst, [0])\n\ndef invoke(x, y):\n    kernel[1](x, y)\n```"
+    }
+  ]
+}

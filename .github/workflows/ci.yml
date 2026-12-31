@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
     inputs:
       cannbench_action:
@@ -78,18 +79,18 @@ jobs:
   # PR gate: L1 unit tests + static checks (no Docker, no CANN)
   # ==========================================================================
   pr-gate:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     outputs:
       evaluate_swiglu: ${{ steps.skill-change.outputs.changed }}
-    # Native arm64 on the self-hosted Mac runner (label `arm64`). This gate is
-    # pure static checks + L1 unit tests (no Docker, no CANN); CI now runs
-    # entirely on the Mac runner with no x86 emulation. (Formerly GitHub-hosted
-    # ubuntu-latest; before that the RTX 4090 `gpu` box, now retired.)
+    # Static checks and L1 unit tests only.
     runs-on: [self-hosted, arm64]
     # Explicit cap; overrides GitHub's implicit 6h (timeout-minutes: 360) default.
     # Static checks + L1 units are fast; this is pure hygiene.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Detect changes to skills used by the CANNBench generator
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -147,10 +148,13 @@ jobs:
   # Without those, this job could go green while verifying nothing.
   # ==========================================================================
   examples-gate:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Checks are advisory until branch protection/rulesets require them.
     # Offline runners leave these jobs queued; see docs/verification-status.md.
-    runs-on: [self-hosted, arm64]
-    timeout-minutes: 20
+    runs-on: [self-hosted, Linux, ARM64]
+    timeout-minutes: 45
+    outputs:
+      issue_gate: ${{ steps.issue-gate.outputs.verified }}
     needs: [pr-gate]
     steps:
       - uses: actions/checkout@v4
@@ -169,6 +173,31 @@ jobs:
           anon="$(mktemp -d)"
           echo '{}' > "$anon/config.json"
           DOCKER_CONFIG="$anon" docker pull "${{ env.PYASC_SIM_IMAGE }}"
+
+      - name: Check issue controls and post-fix examples (98–101)
+        id: issue-gate
+        env:
+          ISSUE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          ISSUE_RESULTS: ${{ runner.temp }}/issue-gate-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            [[ "$ISSUE_BASE" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags --depth=1 origin "$ISSUE_BASE"
+          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash tests/integration/issue_gate/run.sh
+          echo "$GITHUB_SHA" > "$ISSUE_RESULTS/commit.txt"
+          echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Preserve issue diagnostics, source and simulator receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue-gate-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/issue-gate-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Verification contract and shipped kernels
         env:
@@ -211,6 +240,188 @@ jobs:
             "${{ env.PYASC_SIM_IMAGE }}" \
             timeout 180 python3.11 /workspace/tests/integration/check-cannbench-smoke.py
 
+
+  # Both jobs run independently from the controls and from each other.
+  issue-history:
+    if: >-
+      github.repository == 'aloschilov/pyasc-skill-stack' &&
+      (github.event_name == 'merge_group' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    needs: pr-gate
+    runs-on: [self-hosted, Linux, ARM64]
+    timeout-minutes: 80
+    outputs:
+      verified: ${{ steps.verify.outputs.verified }}
+    env:
+      OUT: ${{ github.workspace }}/issue-history-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Confirm checkout and simulator
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          DOCKER_CONFIG="$(mktemp -d)" docker pull "$PYASC_SIM_IMAGE"
+
+      - name: Provision pinned OpenCode CLI (no model request)
+        run: |
+          tool_dir="$RUNNER_TEMP/pyasc-opencode-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          checksum=e9841d43d3e1a8f36ed2691592d3b8b4fb097e606c8b559a277a1b845840e26b
+          cache_dir="$(dirname "$RUNNER_WORKSPACE")/.pyasc-generation/tools"
+          archive="$cache_dir/opencode-$checksum.tar.gz"
+          mkdir -p "$tool_dir" "$cache_dir"
+          if ! echo "$checksum  $archive" | sha256sum --check --status; then
+            curl --fail --location --connect-timeout 20 --max-time 600 \
+              https://github.com/anomalyco/opencode/releases/download/v1.19.0/opencode-linux-arm64.tar.gz \
+              --output "$tool_dir/opencode.tar.gz"
+            echo "$checksum  $tool_dir/opencode.tar.gz" | sha256sum --check
+            cp "$tool_dir/opencode.tar.gz" "$archive.$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tmp"
+            mv "$archive.$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tmp" "$archive"
+          fi
+          cp "$archive" "$tool_dir/opencode.tar.gz"
+          echo "$checksum  $tool_dir/opencode.tar.gz" | sha256sum --check
+          tar -xzf "$tool_dir/opencode.tar.gz" -C "$tool_dir" opencode
+          "$tool_dir/opencode" --version
+          echo "$tool_dir" >> "$GITHUB_PATH"
+
+      - name: Request fresh historical reproductions with frozen inputs
+        timeout-minutes: 40
+        env:
+          ISSUE_OLLAMA_HOST: ${{ vars.ISSUE_OLLAMA_HOST || 'host.docker.internal' }}
+          OLLAMA_PORT: ${{ vars.ISSUE_OLLAMA_PORT || '11434' }}
+          OPENCODE_BASE_URL: ${{ vars.OPENCODE_BASE_URL }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Never import arbitrary repository modules in the credentialed step.
+          # Review and repin generator code together with changes to this workflow.
+          stage=$(mktemp -d "$RUNNER_TEMP/issue-source.XXXXXXXX")
+          gate=tests/integration/issue_gate
+          profile=integrations/opencode/profiles/cloud-glm-5.3-low.json
+          mkdir -p "$stage/$gate" "$stage/$(dirname "$profile")"
+          cp "$gate/generation_check.py" "$gate/generate_issue_examples.py" "$stage/$gate/"
+          cp "$profile" "$stage/$profile"
+          cp -R "$gate/reproductions" "$stage/$gate/"
+          cd "$stage"
+          test -z "$(find . -type l -print -quit)"
+          sha256sum --check <<'HASHES'
+          ad349d797e3f15608a69bb162affe5f9dbcfdedfaafe9e73be4350ef43e0ccd6  tests/integration/issue_gate/generation_check.py
+          06ac69dfecee474a282464c2138332ae1020f52e0a9c40ad15e2ea65ff729b76  tests/integration/issue_gate/generate_issue_examples.py
+          1e093eae93b77a66443d642163b996d4cbd7ab69b28e5cfcca1e27f4730a591e  integrations/opencode/profiles/cloud-glm-5.3-low.json
+          17322aeb3f9e2128c7808a38d8db20f59f86b7ec45d5c3f0caf43867f3394f2f  tests/integration/issue_gate/reproductions/clamp.json
+          2e8bf8327a509f293f1b301271e147e4b18659e34adff66c342a4e3e19e6c242  tests/integration/issue_gate/reproductions/dtype.json
+          7d76968e2b9d8d2abe5699d0116dba2d8460f451bce5e29141996ec2d45f8a0c  tests/integration/issue_gate/reproductions/helper.json
+          632224d411e45f368389baba298cf2b4138b1895cc72b992f7562c69fcfe13a2  tests/integration/issue_gate/reproductions/loop.json
+          HASHES
+          python3 -I -c 'import sys; sys.path.insert(0,sys.argv[1]); from generation_check import generate, Path; generate(Path(sys.argv[2]), "history")' \
+            "$stage/$gate" "$OUT"
+
+      - name: Check history responses in isolated Docker
+        id: verify
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > "$OUT/commit.txt"
+          test "$(cat "$OUT/commit.txt")" = "$GITHUB_SHA"
+          bash tests/integration/issue_gate/check-generation.sh history "$OUT"
+          echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Retain history evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue-history-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 30
+
+  issue-current:
+    if: >-
+      github.repository == 'aloschilov/pyasc-skill-stack' &&
+      (github.event_name == 'merge_group' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    needs: pr-gate
+    runs-on: [self-hosted, Linux, ARM64]
+    timeout-minutes: 80
+    outputs:
+      verified: ${{ steps.verify.outputs.verified }}
+    env:
+      OUT: ${{ github.workspace }}/issue-current-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Confirm checkout and simulator
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          DOCKER_CONFIG="$(mktemp -d)" docker pull "$PYASC_SIM_IMAGE"
+
+      - name: Generate once using the current guidance without diagnostic feedback
+        timeout-minutes: 15
+        env:
+          ISSUE_OLLAMA_HOST: ${{ vars.ISSUE_OLLAMA_HOST || 'host.docker.internal' }}
+          OLLAMA_PORT: ${{ vars.ISSUE_OLLAMA_PORT || '11434' }}
+        run: python3 -B tests/integration/issue_gate/generation_check.py current "$OUT"
+
+      - name: Check current responses in isolated Docker
+        id: verify
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > "$OUT/commit.txt"
+          test "$(cat "$OUT/commit.txt")" = "$GITHUB_SHA"
+          bash tests/integration/issue_gate/check-generation.sh current "$OUT"
+          echo "verified=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Retain current evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue-current-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 30
+
+  # No checkout, Docker socket or provider access for the final decision.
+  required-camodel:
+    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'required-camodel' || 'camodel-summary' }}
+    if: always()
+    needs: [pr-gate, examples-gate, issue-history, issue-current]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Reject a cancelled workflow
+        if: cancelled()
+        run: exit 1
+      - name: Require every result on the tested revision
+        if: always()
+        env:
+          STATIC: ${{ needs.pr-gate.result }}
+          EXAMPLES: ${{ needs.examples-gate.result }}
+          VERIFIED: ${{ needs.examples-gate.outputs.issue_gate }}
+          HISTORY: ${{ needs.issue-history.result }}
+          HISTORY_SHA: ${{ needs.issue-history.outputs.verified }}
+          CURRENT: ${{ needs.issue-current.result }}
+          CURRENT_SHA: ${{ needs.issue-current.outputs.verified }}
+        run: |
+          set -eu
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$STATIC" = success
+          test "$EXAMPLES" = success
+          test "$VERIFIED" = "$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            test "$HISTORY" = success
+            test "$CURRENT" = success
+            test "$HISTORY_SHA" = "$GITHUB_SHA"
+            test "$CURRENT_SHA" = "$GITHUB_SHA"
+          fi
 
   # ==========================================================================
   # Merge gate: compile-check the upstream AscTile target suite in Docker
