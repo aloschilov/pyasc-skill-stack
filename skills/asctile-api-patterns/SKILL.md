@@ -286,7 +286,13 @@ AscTile dtype constraints observed by the CANNBench integration:
 ## Broadcast work partition
 
 For a leading singleton expanded to several copies of a contiguous row,
-distribute **output rows** across blocks. A block can iterate
+declare the full destination shape before partitioning work. With flat views,
+use `[row_length]` for the source and `[copies * row_length]` for the destination.
+With 2D views, use `[1, row_length]` and `[copies, row_length]`. Check that the
+last store fits the declared view. A one-row destination can compile and leave
+every later row unwritten even when the host allocated the full output.
+
+Distribute **output rows** across blocks. A block can iterate
 `asctile.range(asctile.block_idx(), copies, asctile.block_num())` and
 process every tile of each assigned row. A tile starting at column `c`
 reads source offset `c` and writes destination offset `row * row_length + c`.
